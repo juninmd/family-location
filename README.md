@@ -57,7 +57,9 @@ O chart está em `app-charts/family-location` (Deployment 1 réplica + PVC SQLit
 | `DB_PATH` | `./data/family.sqlite` | banco SQLite |
 | `PUBLIC_DIR` | `./public` | PWA estático servido na raiz |
 | `BACKUP_DIR` / `BACKUP_KEEP` / `BACKUP=off` | `<DB_DIR>/backups` / `7` | backup diário online do SQLite |
-| `FCM_SERVICE_ACCOUNT_JSON` ou `_FILE` | — | ativa push (JSON ou base64 da conta de serviço Firebase) |
+| `FCM_SERVICE_ACCOUNT_JSON` ou `_FILE` | - | ativa push (JSON ou base64 da conta de serviço Firebase) |
+| `TRUST_PROXY_HOPS` | `0` | quantos proxies confiáveis podem anexar `X-Forwarded-For` (use `1` atrás do ingress) |
+| `CORS_ORIGIN` | - | origem web explícita; vazio remove `Access-Control-Allow-Origin` (a PWA é same-origin) |
 
 ## Limites conhecidos
 - Widgets de tela inicial (Android/iOS) **não** foram implementados: exigem código nativo (AppWidget / WidgetKit) — ficam como próxima etapa.

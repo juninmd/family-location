@@ -5,7 +5,7 @@ import { WebSocketServer } from 'ws';
 import { HttpError } from './service.js';
 import { reverseGeocode } from './geocode.js';
 import { validLat, validLng } from './geo.js';
-import { networkKey, rateLimiter } from './util.js';
+import { clientIp, networkKey, rateLimiter } from './util.js';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -83,7 +83,10 @@ export function createApp({ service, hub, publicDir }) {
       req.on('error', reject);
     });
 
-  const ipOf = (req) => (req.headers['x-forwarded-for']?.split(',')[0] ?? req.socket.remoteAddress ?? '').trim();
+  // X-Forwarded-For is only trusted behind the configured number of proxies;
+  // otherwise any client could pick its own bucket and reset every rate limit.
+  const trustedHops = Math.max(0, Number(process.env.TRUST_PROXY_HOPS) || 0);
+  const ipOf = (req) => clientIp(req, trustedHops);
 
   async function api(req, res, url) {
     const path = url.pathname;
@@ -138,7 +141,7 @@ export function createApp({ service, hub, publicDir }) {
       return send(res, 204);
     }
     if (path === '/api/push/register' && method === 'POST') return service.registerPush(device, await readBody(req)), send(res, 204);
-    if (path === '/api/push/unregister' && method === 'POST') return service.unregisterPush((await readBody(req)).token), send(res, 204);
+    if (path === '/api/push/unregister' && method === 'POST') return service.unregisterPush(device, (await readBody(req)).token), send(res, 204);
     const report = path.match(/^\/api\/report\/([^/]+)$/);
     if (report && method === 'GET')
       return send(res, 200, service.report(device, decodeSegment(report[1]), url.searchParams.get('hours')));
@@ -186,9 +189,14 @@ export function createApp({ service, hub, publicDir }) {
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
-    res.setHeader('access-control-allow-origin', '*');
-    res.setHeader('access-control-allow-headers', 'content-type,x-device-id,x-device-secret');
-    res.setHeader('access-control-allow-methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+    // The PWA is same-origin and native apps ignore CORS; only an explicitly
+    // configured origin gets the header, never '*'.
+    const corsOrigin = process.env.CORS_ORIGIN?.trim();
+    if (corsOrigin) {
+      res.setHeader('access-control-allow-origin', corsOrigin);
+      res.setHeader('access-control-allow-headers', 'content-type,x-device-id,x-device-secret');
+      res.setHeader('access-control-allow-methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+    }
     if (req.method === 'OPTIONS') return res.writeHead(204).end();
     try {
       if (url.pathname === '/health') return send(res, 200, { ok: true, online: hub.sockets.size });
