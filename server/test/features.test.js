@@ -25,6 +25,12 @@ function setup(push) {
 }
 const raw = (d) => ({ ...d });
 
+// Code follows now require approval; tests that need live tracking accept it.
+const followApproved = (svc, follower, target) => {
+  svc.follow(follower, target.code);
+  svc.answerRequest(target, follower.id, true);
+};
+
 test('aprovação: pedido pendente, aprovar libera a posição', () => {
   const { svc, reg, events } = setup();
   const a = reg('Junin');
@@ -77,7 +83,7 @@ test('lote offline grava histórico em ordem e atualiza a posição mais recente
   const { svc, reg } = setup();
   const a = reg('A');
   const b = reg('B');
-  svc.follow(a, b.code);
+  followApproved(svc, a, b);
   const now = Date.now();
   const pts = [3, 2, 1].map((m, i) => ({ lat: -20.5 + i * 0.001, lng: -47.4, ts: now - m * 60_000 }));
   const r = svc.ingestBatch(b, pts);
@@ -93,7 +99,7 @@ test('bateria baixa avisa uma vez; volta a avisar só depois de recarregar', () 
   const { svc, reg, events } = setup();
   const a = reg('A');
   const b = reg('B');
-  svc.follow(a, b.code);
+  followApproved(svc, a, b);
   const t = Date.now();
   svc.ingest(b, { lat: 1, lng: 1, battery: 0.5, ts: t - 40_000 });
   svc.ingest(b, { lat: 1, lng: 1, battery: 0.19, ts: t - 30_000 });
@@ -108,7 +114,7 @@ test('alerta de velocidade respeita o limite e o intervalo', () => {
   const { svc, reg, events } = setup();
   const a = reg('A');
   const b = reg('B');
-  svc.follow(a, b.code);
+  followApproved(svc, a, b);
   svc.setFollowMeta(a, b.code, { speedLimit: 80, group: 'Família' });
   const f = svc.me(a).following[0];
   assert.equal(f.speedLimit, 80);
@@ -146,13 +152,13 @@ test('estado de chegada/saída persiste entre reinícios', () => {
   const { svc, db, reg, events } = setup();
   const a = reg('A');
   const b = reg('B');
-  svc.follow(a, b.code);
+  followApproved(svc, a, b);
   svc.addPlace(a, { name: 'Casa', lat: 0, lng: 0, radius: 100 });
   svc.ingest(b, { lat: 0, lng: 0, ts: Date.now() - 20_000 }); // dentro (1ª leitura: sem evento)
   const svc2 = new Service(db, { publish: (id, m) => m.t === 'event' && events2.push(m.event), isOnline: () => false });
   const events2 = [];
   svc2.ingest(b, { lat: 0.5, lng: 0.5, ts: Date.now() - 10_000 }); // saiu
-  assert.equal(events(a.id).length, 0);
+  assert.equal(events(a.id).filter((e) => e.type !== 'approved').length, 0);
   assert.equal(events2.length, 1);
   assert.match(events2[0].text, /saiu de/);
 });
@@ -163,7 +169,7 @@ test('push: só dispara com app fechado (SOS sempre) e remove tokens inválidos'
   const { svc, reg, online } = setup(push);
   const a = reg('A');
   const b = reg('B');
-  svc.follow(a, b.code);
+  followApproved(svc, a, b);
   svc.registerPush(a, { token: 't'.repeat(30), platform: 'android' });
   svc.checkin(b, { message: 'Cheguei' });
   assert.equal(calls.length, 1);
@@ -283,7 +289,7 @@ test('histórico longo: o limite corta os pontos mais antigos, não os mais rece
   const { svc, reg } = setup();
   const a = reg('Junin');
   const b = reg('Maria');
-  svc.follow(a, b.code);
+  followApproved(svc, a, b);
   const now = Date.now();
   const insert = svc.db.prepare('INSERT INTO positions (device_id, ts, lat, lng, acc, speed, heading, alt, battery, charging) VALUES (?,?,?,?,?,?,?,?,?,?)');
   svc.db.exec('BEGIN');
@@ -295,4 +301,40 @@ test('histórico longo: o limite corta os pontos mais antigos, não os mais rece
   assert.equal(hist.length, 5000);
   assert.equal(hist.at(-1).ts, now - 8000, 'o ponto mais recente precisa estar no rastro');
   assert.ok(hist[0].ts < hist.at(-1).ts, 'continua em ordem cronológica');
+});
+
+test('código do aparelho exige aprovação mesmo sem o ajuste de aprovação', () => {
+  const { svc, reg } = setup();
+  const a = reg('Ana');
+  const b = reg('Bia');
+  svc.ingest(b, { lat: -20.5, lng: -47.4 });
+  const p = svc.follow(a, b.code);
+  assert.equal(p.pending, true);
+  assert.equal(p.pos, null);
+  assert.equal(svc.me(b).requests.length, 1);
+});
+
+test('convite explícito continua entrando direto', () => {
+  const { svc, reg } = setup();
+  const a = reg('Ana');
+  const b = reg('Bia');
+  svc.ingest(b, { lat: -20.5, lng: -47.4 });
+  const invite = svc.createInvite(b, 1);
+  const p = svc.follow(a, invite.code);
+  assert.equal(p.pending, false);
+  assert.equal(p.pos.lat, -20.5);
+});
+
+test('desregistrar push só apaga o token do próprio aparelho', () => {
+  const { svc, reg } = setup();
+  const a = reg('Ana');
+  const b = reg('Bia');
+  const tokenA = 'a'.repeat(30);
+  const tokenB = 'b'.repeat(30);
+  svc.registerPush(a, { token: tokenA });
+  svc.registerPush(b, { token: tokenB });
+  svc.unregisterPush(a, tokenB);
+  assert.equal(svc.q.tokensOf.all(b.id).length, 1);
+  svc.unregisterPush(a, tokenA);
+  assert.equal(svc.q.tokensOf.all(a.id).length, 0);
 });

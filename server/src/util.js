@@ -28,6 +28,21 @@ export function safeEqual(a, b) {
 }
 
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+/**
+ * Endereço do cliente para limites e para a chave de rede.
+ * O `X-Forwarded-For` só vale atrás de proxies confiáveis (`trustedHops`);
+ * sem isso, qualquer cliente escolheria o próprio balde e zeraria o limite.
+ */
+export function clientIp(req, trustedHops = 0) {
+  const socket = req.socket?.remoteAddress ?? '';
+  if (!trustedHops) return socket;
+  const hops = String(req.headers?.['x-forwarded-for'] ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return hops[hops.length - trustedHops] ?? socket;
+}
 export const cleanText = (v, max, fallback = '') =>
   typeof v === 'string' && v.trim() ? [...v.trim()].slice(0, max).join('') : fallback;
 export const cleanColor = (v, fallback = '#6366f1') => (/^#[0-9a-fA-F]{6}$/.test(v ?? '') ? v : fallback);

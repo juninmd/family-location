@@ -58,6 +58,7 @@ test('pareamento + localização em tempo real + histórico', async () => {
 
   const ws = await t.ws(eu);
   const f = await t.call(eu, 'POST', '/api/follow', { code: esposa.code.toLowerCase() });
+  await t.call(esposa, 'POST', `/api/requests/${eu.id}`, { accept: true });
   assert.equal(f.status, 201);
   assert.equal(f.body.name, 'Maria');
   assert.equal(f.body.pos, null);
@@ -84,6 +85,7 @@ test('pausar compartilhamento esconde a posição', async () => {
   const a = await t.reg('A');
   const b = await t.reg('B');
   await t.call(a, 'POST', '/api/follow', { code: b.code });
+  await t.call(b, 'POST', `/api/requests/${a.id}`, { accept: true });
   await t.call(b, 'POST', '/api/location', { lat: 1, lng: 1 });
   await t.call(b, 'PATCH', '/api/me', { sharing: false });
   const p = (await t.call(a, 'GET', '/api/me')).body.following[0];
@@ -97,6 +99,7 @@ test('rotacionar código revoga quem acompanhava', async () => {
   const a = await t.reg('A');
   const b = await t.reg('B');
   await t.call(a, 'POST', '/api/follow', { code: b.code });
+  await t.call(b, 'POST', `/api/requests/${a.id}`, { accept: true });
   const rotated = (await t.call(b, 'POST', '/api/me/rotate-code')).body;
   assert.notEqual(rotated.code, b.code);
   assert.equal((await t.call(a, 'GET', '/api/me')).body.following.length, 0);
@@ -108,6 +111,7 @@ test('lugares: chegada e saída geram eventos; SOS notifica', async () => {
   const a = await t.reg('Junin');
   const b = await t.reg('Maria');
   await t.call(a, 'POST', '/api/follow', { code: b.code });
+  await t.call(b, 'POST', `/api/requests/${a.id}`, { accept: true });
   await t.call(a, 'POST', '/api/places', { name: 'Casa', emoji: '🏠', lat: -20.5386, lng: -47.4009, radius: 100 });
   const ws = await t.ws(a);
   await t.call(b, 'POST', '/api/location', { lat: -20.55, lng: -47.4 }); // fora
