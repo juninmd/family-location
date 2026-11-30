@@ -37,7 +37,7 @@ async function boot() {
       };
       s.once('message', () => resolve({ s, msgs, wait }));
     });
-  return { server, call, reg, ws, close: () => server.close() };
+  return { server, call, reg, ws, close: () => { server.closeAllConnections?.(); server.close(); } };
 }
 
 test('normalizeCode aceita minúsculas e espaços', () => {
