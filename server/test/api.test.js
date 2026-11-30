@@ -120,7 +120,8 @@ test('lugares: chegada e saída geram eventos; SOS notifica', async () => {
   assert.match(ev.event.text, /Maria chegou em 🏠 Casa/);
   await t.call(b, 'POST', '/api/sos', {});
   await ws.wait((m) => m.t === 'event' && m.event.type === 'sos');
-  assert.equal((await t.call(a, 'GET', '/api/events')).body.length, 2);
+  const events = (await t.call(a, 'GET', '/api/events')).body.filter((e) => e.type !== 'approved');
+  assert.equal(events.length, 2);
   ws.s.close();
   t.close();
 });
