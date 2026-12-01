@@ -115,7 +115,7 @@ export class Service {
       deleteFollowsOfTarget: db.prepare('DELETE FROM follows WHERE target_id = ?'),
       deleteDevice: db.prepare('DELETE FROM devices WHERE id = ?'),
       upsertToken: db.prepare('INSERT OR REPLACE INTO push_tokens (token, device_id, platform, created_at) VALUES (?,?,?,?)'),
-      deleteToken: db.prepare('DELETE FROM push_tokens WHERE token = ?'),
+      deleteToken: db.prepare('DELETE FROM push_tokens WHERE token = ? AND device_id = ?'),
       tokensOf: db.prepare('SELECT token, platform FROM push_tokens WHERE device_id = ?'),
     };
     /** Cache do estado "dentro do lugar" (persistido em place_state). */
@@ -246,7 +246,9 @@ export class Service {
     if (existing.length >= MAX_FOLLOWING && !existing.some((x) => x.id === target.id))
       throw new HttpError(400, 'Limite de pessoas atingido.');
 
-    const needsApproval = !!target.approval && !viaInvite;
+    // A device code is an invitation too: a screenshot/forwarded code must not
+    // grant silent tracking. Only an explicit invite link bypasses approval.
+    const needsApproval = !viaInvite;
     this.q.upsertFollow.run(
       d.id, target.id, cleanText(alias, 24, '') || null, now, needsApproval ? 'pending' : 'active', expires, via, now,
     );
@@ -591,7 +593,7 @@ export class Service {
             data: { type, lat: pos?.lat != null ? String(pos.lat) : '', lng: pos?.lng != null ? String(pos.lng) : '' },
             urgent: type === 'sos',
           })
-          .then((invalid) => (invalid ?? []).forEach((t) => this.q.deleteToken.run(t)))
+          .then((invalid) => (invalid ?? []).forEach((t) => this.q.deleteToken.run(t, recipientId)))
           .catch((e) => console.error('push:', e.message));
       }
     }
@@ -602,8 +604,8 @@ export class Service {
     this.q.upsertToken.run(token, d.id, cleanText(platform, 12, 'android'), Date.now());
   }
 
-  unregisterPush(token) {
-    if (typeof token === 'string') this.q.deleteToken.run(token);
+  unregisterPush(d, token) {
+    if (typeof token === 'string') this.q.deleteToken.run(token, d.id);
   }
 
   sos(d, body = {}) {

@@ -1,6 +1,6 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { rateLimiter } from '../src/util.js';
+import { clientIp, rateLimiter } from '../src/util.js';
 
 test('rateLimiter: chaves vistas uma vez só expiram e não acumulam sem teto', () => {
   mock.timers.enable({ apis: ['Date'], now: 0 });
@@ -25,4 +25,15 @@ test('rateLimiter: limita por chave e libera de novo após a janela', () => {
   } finally {
     mock.timers.reset();
   }
+});
+
+test('clientIp: ignora X-Forwarded-For sem proxy confiável', () => {
+  const req = { headers: { 'x-forwarded-for': '203.0.113.9' }, socket: { remoteAddress: '10.0.0.5' } };
+  assert.equal(clientIp(req, 0), '10.0.0.5');
+});
+
+test('clientIp: usa o hop do proxy confiável, não a ponta controlada pelo cliente', () => {
+  const req = { headers: { 'x-forwarded-for': '1.2.3.4, 198.51.100.7' }, socket: { remoteAddress: '10.0.0.5' } };
+  assert.equal(clientIp(req, 1), '198.51.100.7');
+  assert.equal(clientIp(req, 2), '1.2.3.4');
 });
