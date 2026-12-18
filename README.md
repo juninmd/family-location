@@ -1,7 +1,7 @@
 # 📍 Perto — a família sempre por perto
 
 Compartilhe a localização do celular **em tempo real** com a família, no **Android e no iOS**.
-Sem login: cada aparelho tem o **seu código de pareamento** (ex.: `K7M4-QX2P`). Digite o código da sua esposa e ela aparece no mapa, ao vivo, com coordenadas GPS, velocidade, bateria e endereço.
+Sem login: cada aparelho tem o **seu código de pareamento** (ex.: `K7M4-QX2P`). Digite o código da sua esposa; ela aprova e aparece no mapa, ao vivo, com coordenadas GPS, velocidade, bateria e endereço.
 
 | | |
 |---|---|
@@ -12,11 +12,11 @@ Sem login: cada aparelho tem o **seu código de pareamento** (ex.: `K7M4-QX2P`).
 
 ## Recursos
 - 🗺️ **Mapa ao vivo** com avatares animados, trilha (1/6/24 h), precisão do GPS, tema claro/escuro.
-- 🔢 **Pareamento por código** (8 caracteres, sem 0/O/1/I/L). Quem tem o código vê você; você vê e remove quem te acompanha, pausa o compartilhamento ou **troca o código** (revoga todos).
+- 🔢 **Pareamento por código** (8 caracteres, sem 0/O/1/I/L). Quem digita o seu código pede aprovação antes de ver sua localização; você vê e remove quem te acompanha, pausa o compartilhamento ou **troca o código** (revoga todos).
 - 📡 Coordenadas (decimal e graus/min/seg), velocidade, direção, altitude, bateria/carregando, endereço (Nominatim com cache), distância até você, “rota até aqui”.
 - 🏠 **Lugares** (Casa, Escola…) com aviso de **chegada/saída**; feed de **Atividade**.
 - 🚨 **SOS**, check-in e **mensagens rápidas** (“Cheguei”, “Estou a caminho”…) com a localização exata.
-- ✅ **Consentimento**: opção de aprovar cada novo acompanhante; **códigos temporários** (1/8/24 h) que expiram sozinhos; **QR Code** para parear (gerar e escanear).
+- ✅ **Consentimento**: aprovação obrigatória para quem usa o seu código principal; **códigos extras** temporários (1/8/24 h) que expiram sozinhos ou permanentes revogáveis, que entram direto; **QR Code** para parear (gerar e escanear).
 - 👪 **Grupos** (Família, Amigos…), **alertas de velocidade** por pessoa, **bateria baixa**, **resumo de 24 h** (distância, velocidade máxima, paradas) e **reprodução do trajeto**.
 - 📴 **Fila offline**: sem sinal os pontos são guardados e enviados em lote ao reconectar; modo adaptativo (parado = menos GPS e menos bateria).
 - 🔔 **Push com o app fechado** (FCM, opcional — ver [docs/PUSH.md](docs/PUSH.md)); PWA com cache do app e dos tiles do mapa.
@@ -29,12 +29,13 @@ celular ──(GPS)──► tracker.ts ──WS (foreground) / HTTP nativo (bac
                                                                               │ SQLite (positions, follows, places, events)
 celular ◄──────────── WebSocket: pos / person / event / watchers ◄────────────┘
 ```
-Segurança sem login: o `register` devolve `id` + `secret` aleatório (guardado só no aparelho; o servidor guarda o hash SHA-256) e o **código público** de pareamento. Só quem tem o `secret` publica posição; só quem tem o código acompanha. Tentativas de código têm rate-limit.
+Segurança sem login: o `register` devolve `id` + `secret` aleatório (guardado só no aparelho; o servidor guarda o hash SHA-256) e o **código público** de pareamento. Só quem tem o `secret` publica posição; quem usa o código principal precisa de aprovação, e só códigos extras explícitos entram direto. Tentativas de código têm rate-limit.
 
 ## Rodar localmente
 ```bash
-cd server && npm ci && npm test            # 5 testes de integração (HTTP + WebSocket)
-cd ../app && npm ci && npm run build       # gera app/dist
+cd server && npm ci && npm test            # testes do servidor (HTTP + WebSocket + regras)
+cd ../app && npm ci && npm test            # testes do app (UI, store e QR)
+cd ../app && npm run build                 # typecheck + gera app/dist
 cd ../server && PUBLIC_DIR=../app/dist npm start   # http://localhost:3000 (PWA + API)
 node test/simulate.js http://localhost:3000        # 3 familiares fictícios se movendo (demo)
 ```
