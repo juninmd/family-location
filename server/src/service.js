@@ -69,6 +69,11 @@ export class Service {
          WHERE f.follower_id = ? AND (f.status = 'pending' OR (f.status = 'active' AND (f.expires_at IS NULL OR f.expires_at > ?)))
          ORDER BY f.created_at`,
       ),
+      followMeta: db.prepare(
+        `SELECT d.*, f.alias, f.status AS fstatus, f.expires_at AS fexpires, f.grp, f.speed_limit
+         FROM follows f JOIN devices d ON d.id = f.target_id
+         WHERE f.follower_id = ? AND f.target_id = ?`,
+      ),
       followers: db.prepare(
         `SELECT d.*, f.created_at AS since, f.expires_at AS fexpires FROM follows f JOIN devices d ON d.id = f.follower_id
          WHERE f.target_id = ? AND ${ACTIVE} ORDER BY f.created_at`,
@@ -405,8 +410,8 @@ export class Service {
     if (!t) return;
     const now = Date.now();
     for (const { follower_id } of this.q.followerRows.all(targetId, now)) {
-      const meta = this.q.following.all(follower_id, now).find((x) => x.id === targetId);
-      this.hub.publish(follower_id, { t: 'person', person: this.person(t, meta) });
+      const meta = this.q.followMeta.get(follower_id, targetId);
+      if (meta) this.hub.publish(follower_id, { t: 'person', person: this.person(t, meta) });
     }
   }
 

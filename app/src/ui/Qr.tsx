@@ -24,6 +24,8 @@ export const parseCode = (text: string) => {
 /** Leitor de QR via câmera (getUserMedia + jsQR). Funciona no PWA, no Android e no iOS. */
 export function Scanner({ onCode, onClose }: { onCode: (code: string) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
+  const onCodeRef = useRef(onCode);
+  onCodeRef.current = onCode;
   const [err, setErr] = useState('');
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export function Scanner({ onCode, onClose }: { onCode: (code: string) => void; o
         const code = r && parseCode(r.data);
         if (code) {
           done = true;
-          onCode(code);
+          onCodeRef.current(code);
           return;
         }
       }
@@ -72,7 +74,7 @@ export function Scanner({ onCode, onClose }: { onCode: (code: string) => void; o
       clearTimeout(raf);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [onCode]);
+  }, []);
 
   return (
     <Modal title="Escanear QR Code" onClose={onClose}>
