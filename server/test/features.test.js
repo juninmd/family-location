@@ -325,6 +325,24 @@ test('convite explícito continua entrando direto', () => {
   assert.equal(p.pos.lat, -20.5);
 });
 
+test('repetir o código do aparelho não torna permanente um convite temporário', () => {
+  const { svc, db, reg } = setup();
+  const a = reg('Ana');
+  const b = reg('Bia');
+  const invite = svc.createInvite(b, 1);
+  const first = svc.follow(a, invite.code);
+  assert.equal(first.pending, false);
+  const expiresAt = first.expiresAt;
+  assert.ok(expiresAt > Date.now());
+
+  const again = svc.follow(a, b.code);
+  assert.equal(again.pending, false);
+  assert.equal(again.expiresAt, expiresAt);
+
+  db.prepare('UPDATE follows SET expires_at = ? WHERE follower_id = ? AND target_id = ?').run(Date.now() - 1000, a.id, b.id);
+  assert.equal(svc.me(a).following.length, 0);
+});
+
 test('desregistrar push só apaga o token do próprio aparelho', () => {
   const { svc, reg } = setup();
   const a = reg('Ana');

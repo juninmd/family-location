@@ -160,6 +160,20 @@ test('mensagem WebSocket "null" não derruba o servidor', async () => {
   }
 });
 
+test('corpo acima do limite responde 413 e mantém o servidor saudável', async () => {
+  const t = await boot();
+  const base = `http://127.0.0.1:${t.server.address().port}`;
+  const res = await fetch(base + '/api/register', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'x'.repeat(70 * 1024) }),
+  });
+  assert.equal(res.status, 413);
+  assert.match((await res.json()).error, /grande/i);
+  assert.equal((await fetch(base + '/health')).status, 200);
+  t.close();
+});
+
 test('URL com %-escape malformado responde 400, não 500', async () => {
   const t = await boot();
   const a = await t.reg('Junin');
