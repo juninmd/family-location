@@ -343,6 +343,26 @@ test('repetir o código do aparelho não torna permanente um convite temporário
   assert.equal(svc.me(a).following.length, 0);
 });
 
+test('broadcastPerson preserva apelido, grupo e limite de cada seguidor', () => {
+  const { svc, reg, published } = setup();
+  const a = reg('Ana');
+  const b = reg('Bia');
+  const c = reg('Caio');
+  followApproved(svc, a, b);
+  followApproved(svc, c, b);
+  svc.setFollowMeta(a, b.code, { alias: 'Bee', group: 'Família', speedLimit: 80 });
+  published.length = 0;
+
+  svc.updateProfile(b, { name: 'Bia Nova' });
+  const toA = published.find(([id, m]) => id === a.id && m.t === 'person')?.[1].person;
+  const toC = published.find(([id, m]) => id === c.id && m.t === 'person')?.[1].person;
+  assert.equal(toA.name, 'Bee');
+  assert.equal(toA.realName, 'Bia Nova');
+  assert.equal(toA.group, 'Família');
+  assert.equal(toA.speedLimit, 80);
+  assert.equal(toC.name, 'Bia Nova');
+});
+
 test('desregistrar push só apaga o token do próprio aparelho', () => {
   const { svc, reg } = setup();
   const a = reg('Ana');

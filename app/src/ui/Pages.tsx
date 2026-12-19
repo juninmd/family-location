@@ -262,13 +262,10 @@ export function Profile() {
       <Card surface="solid" padding="none" className="group-card">
         <div className="row-item">
           <span className="row-ico"><IShield /></span>
-          <Switch
-            className="row-switch"
-            checked={me.approval}
-            onChange={async (approval) => setState({ me: await api.updateMe({ approval }) })}
-            label="Aprovar quem quer me ver"
-            description={me.approval ? 'Novos acompanhantes precisam da sua aprovação' : 'Quem tem seu código vê você na hora'}
-          />
+          <div className="grow">
+            <b>Aprovação obrigatória</b>
+            <small>Quem digitar seu código pede aprovação antes de ver sua localização. Códigos extras entram direto.</small>
+          </div>
         </div>
         <div className="row-item col">
           <div><b>Códigos extras</b><small>Temporários expiram sozinhos (viagem, encontro). Permanentes valem até você revogar — e revogar também remove quem entrou por eles.</small></div>
@@ -324,7 +321,7 @@ export function Profile() {
           />
         </div>
         <Row icon={<IRefresh />} title="Trocar meu código" sub="Remove todos que me acompanham" onClick={() => setRotate(true)} />
-        <Row icon={<IShield />} title="Privacidade" sub="Só quem tem seu código vê sua posição. Histórico de 72 h." />
+        <Row icon={<IShield />} title="Privacidade" sub="Só quem você aprova vê sua posição. Histórico de 72 h." />
       </Card>
 
       <details className="group-card adv">
