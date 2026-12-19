@@ -57,7 +57,10 @@ export class Service {
          ON CONFLICT(follower_id, target_id) DO UPDATE SET
            status = CASE WHEN follows.status = 'active' AND (follows.expires_at IS NULL OR follows.expires_at > ?) AND excluded.status = 'pending'
                          THEN follows.status ELSE excluded.status END,
-           expires_at = CASE WHEN follows.status = 'active' AND follows.expires_at IS NULL THEN NULL ELSE excluded.expires_at END,
+           expires_at = CASE WHEN follows.status = 'active'
+                               AND (follows.expires_at IS NULL OR follows.expires_at > ?)
+                               AND (excluded.status = 'pending' OR follows.expires_at IS NULL)
+                             THEN follows.expires_at ELSE excluded.expires_at END,
            alias = COALESCE(excluded.alias, follows.alias),
            via = COALESCE(excluded.via, follows.via)`,
       ),
@@ -255,7 +258,7 @@ export class Service {
     // grant silent tracking. Only an explicit invite link bypasses approval.
     const needsApproval = !viaInvite;
     this.q.upsertFollow.run(
-      d.id, target.id, cleanText(alias, 24, '') || null, now, needsApproval ? 'pending' : 'active', expires, via, now,
+      d.id, target.id, cleanText(alias, 24, '') || null, now, needsApproval ? 'pending' : 'active', expires, via, now, now,
     );
     const meta = this.q.following.all(d.id, now).find((x) => x.id === target.id);
     if (meta.fstatus === 'pending') {

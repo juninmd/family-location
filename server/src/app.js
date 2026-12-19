@@ -62,15 +62,23 @@ export function createApp({ service, hub, publicDir }) {
   const readBody = (req, limit = 64 * 1024) =>
     new Promise((resolve, reject) => {
       let size = 0;
+      let settled = false;
       const chunks = [];
+      const fail = (err) => {
+        if (settled) return;
+        settled = true;
+        chunks.length = 0;
+        reject(err);
+      };
       req.on('data', (c) => {
+        if (settled) return; // drena o restante para o cliente receber o 413
         size += c.length;
-        if (size > limit) {
-          reject(new HttpError(413, 'Corpo muito grande'));
-          req.destroy();
-        } else chunks.push(c);
+        if (size > limit) fail(new HttpError(413, 'Corpo muito grande'));
+        else chunks.push(c);
       });
       req.on('end', () => {
+        if (settled) return;
+        settled = true;
         if (!chunks.length) return resolve({});
         try {
           const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -80,7 +88,7 @@ export function createApp({ service, hub, publicDir }) {
           reject(new HttpError(400, 'JSON inválido'));
         }
       });
-      req.on('error', reject);
+      req.on('error', (e) => fail(e));
     });
 
   // X-Forwarded-For is only trusted behind the configured number of proxies;
