@@ -3,9 +3,10 @@ name: Security Scan
 on:
   workflow_dispatch:
   push:
-    branches: [claude/family-location-sharing-app-c083jb]
-  schedule:
-    - cron: '0 0 * * 0'
+    branches: [master, claude/family-location-sharing-app-c083jb]
+
+permissions:
+  contents: read
 
 jobs:
   scan:

@@ -10,6 +10,10 @@ Sem login: cada aparelho tem o **seu código de pareamento** (ex.: `K7M4-QX2P`).
 | **Deploy** | Docker → `ghcr.io/juninmd/family-location` → ArgoCD (`app-charts/family-location`) |
 | **Pesquisa** | [docs/BENCHMARK.md](docs/BENCHMARK.md) — Life360, Find My, Google Maps, Zenly, Glympse, OwnTracks, Traccar… |
 
+| Mapa ao vivo | Pareamento por código |
+|---|---|
+| ![Mapa ao vivo](docs/evidence/readme-live-map.png) | ![Pareamento por código](docs/evidence/readme-pairing-code.png) |
+
 ## Recursos
 - 🗺️ **Mapa ao vivo** com avatares animados, trilha (1/6/24 h), precisão do GPS, tema claro/escuro.
 - 🔢 **Pareamento por código** (8 caracteres, sem 0/O/1/I/L). Quem digita o seu código pede aprovação antes de ver sua localização; você vê e remove quem te acompanha, pausa o compartilhamento ou **troca o código** (revoga todos).

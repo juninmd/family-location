@@ -2,8 +2,11 @@ name: Build and Push Docker Image
 
 on:
   push:
-    branches: [claude/family-location-sharing-app-c083jb]
+    branches: [master]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   docker:
