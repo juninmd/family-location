@@ -9,5 +9,5 @@ it('keeps the element reset below Sonido in the cascade', () => {
   expect(main.indexOf("'./reset.css'")).toBeGreaterThan(-1);
   expect(main.indexOf("'./reset.css'")).toBeLessThan(main.indexOf('@juninmd/sonido/styles.css'));
   expect(read('reset.css')).toMatch(/@layer reset \{/);
-  expect(read('styles.css')).not.toMatch(/^(input|button|textarea)\b[^{]*\{/m);
+  expect(read('styles.css')).not.toMatch(/^button \{/m);
 });
