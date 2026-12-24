@@ -1,0 +1,6 @@
+/* Sonido ships in cascade layers, and unlayered CSS always beats them. This reset lives in a layer
+   declared first (main.tsx imports it before Sonido), so it only styles the app's own controls. */
+@layer reset {
+  input, button, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; padding: 0; }
+}
