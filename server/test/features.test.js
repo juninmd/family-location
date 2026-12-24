@@ -163,6 +163,31 @@ test('estado de chegada/saída persiste entre reinícios', () => {
   assert.match(events2[0].text, /saiu de/);
 });
 
+test('GPS impreciso não gera saída e chegada falsas; saída de verdade avisa', () => {
+  const { svc, reg, events } = setup();
+  const a = reg('A');
+  const b = reg('B');
+  followApproved(svc, a, b);
+  svc.addPlace(a, { name: 'Casa', lat: 0, lng: 0, radius: 100 });
+  let ts = Date.now() - 10 * 60_000;
+  const M = 1 / 111_195; // 1 metro em graus de latitude
+  const fix = (metros, acc) => svc.ingest(b, { lat: metros * M, lng: 0, acc, ts: (ts += 60_000) });
+  const alerts = () => events(a.id).map((e) => e.type).filter((t) => t === 'arrive' || t === 'leave');
+
+  fix(5, 12); // em casa
+  fix(650, 1200); // perdeu o GPS: posição da antena, com ±1200 m
+  fix(8, 15);
+  fix(125, 10); // na borda: a precisão varia, a pessoa não
+  fix(125, 40);
+  fix(125, 10);
+  assert.deepEqual(alerts(), []);
+
+  fix(400, 12); // saiu mesmo
+  fix(3000, 1200);
+  fix(10, 12); // voltou
+  assert.deepEqual(alerts(), ['leave', 'arrive']);
+});
+
 test('push: só dispara com app fechado (SOS sempre) e remove tokens inválidos', async () => {
   const calls = [];
   const push = { configured: true, notify: async (tokens, p) => (calls.push([tokens, p]), ['t'.repeat(30)]) };
