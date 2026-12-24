@@ -95,6 +95,32 @@ test('lote offline grava histórico em ordem e atualiza a posição mais recente
   assert.throws(() => svc.ingestBatch(b, []), HttpError);
 });
 
+test('lote offline antigo não vira posição atual nem alerta', () => {
+  const { svc, reg, events } = setup();
+  const a = reg('A');
+  const b = reg('B');
+  followApproved(svc, a, b);
+  svc.setFollowMeta(a, b.code, { speedLimit: 80 });
+  const now = Date.now();
+  const at = (hours) => ({ lat: -20.5 - hours / 1000, lng: -47.4, speed: 30, battery: 0.1, ts: now - hours * 3600e3 });
+
+  // Fila guardada há 80 h (fora do histórico de 72 h): nada é gravado.
+  assert.equal(svc.ingestBatch(b, [at(81), at(80)]).stored, 0);
+  assert.equal(svc.me(a).following[0].pos, null);
+
+  // Fila de ~50-60 h: entra no histórico com o horário real.
+  assert.equal(svc.ingestBatch(b, [at(80), at(60), at(50)]).stored, 2);
+  assert.equal(svc.me(a).following[0].pos.ts, at(50).ts);
+  assert.deepEqual(svc.history(a, b.code, 72).map((p) => p.ts), [at(60).ts, at(50).ts]);
+  assert.equal(svc.history(a, b.code, 24).length, 0);
+  assert.deepEqual(events(a.id).filter((e) => e.type === 'speed' || e.type === 'lowbat'), []);
+
+  // O próximo ponto ao vivo volta a mandar (e a alertar).
+  svc.ingest(b, at(0));
+  assert.equal(svc.me(a).following[0].pos.lat, -20.5);
+  assert.deepEqual(events(a.id).map((e) => e.type).slice(-2), ['lowbat', 'speed']);
+});
+
 test('bateria baixa avisa uma vez; volta a avisar só depois de recarregar', () => {
   const { svc, reg, events } = setup();
   const a = reg('A');

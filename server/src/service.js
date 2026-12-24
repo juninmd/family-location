@@ -419,7 +419,7 @@ export class Service {
   }
 
   buildPoint(raw, now) {
-    const ts = Number.isFinite(raw.ts) && raw.ts > now - 48 * 3600e3 && raw.ts < now + 5 * 60e3 ? raw.ts : now;
+    const ts = Number.isFinite(raw.ts) && raw.ts > now - HISTORY_MS && raw.ts < now + 5 * 60e3 ? raw.ts : now;
     const num = (v, lo, hi) => (Number.isFinite(v) ? clamp(v, lo, hi) : null);
     return {
       ts, lat: raw.lat, lng: raw.lng,
@@ -453,8 +453,11 @@ export class Service {
     const rows = this.q.followerRows.all(d.id, now);
     for (const { follower_id } of rows) this.hub.publish(follower_id, message);
     this.detectPlaces(cur, p, rows);
-    this.detectBattery(cur, p, rows);
-    this.detectSpeed(cur, p, rows);
+    // "Está a 90 km/h" só vale para o presente: um ponto da fila offline não gera alerta.
+    if (now - p.ts < ONLINE_MS) {
+      this.detectBattery(cur, p, rows);
+      this.detectSpeed(cur, p, rows);
+    }
     return { stored: worth };
   }
 
@@ -464,13 +467,14 @@ export class Service {
     const cur = this.q.byId.get(d.id);
     if (!cur) throw new HttpError(401, 'Aparelho não autenticado.');
     const now = Date.now();
-    const valid = points
-      .slice(-MAX_BATCH)
-      .filter((p) => p && validLat(p.lat) && validLng(p.lng))
+    const located = points.slice(-MAX_BATCH).filter((p) => p && validLat(p.lat) && validLng(p.lng));
+    if (!located.length) throw new HttpError(400, 'Nenhum ponto válido.');
+    // Fora da janela do histórico é descartado: `buildPoint` trocaria o horário por "agora".
+    const valid = located
+      .filter((p) => !(p.ts <= now - HISTORY_MS))
       .map((p) => this.buildPoint(p, now))
       .sort((a, b) => a.ts - b.ts);
-    if (!valid.length) throw new HttpError(400, 'Nenhum ponto válido.');
-    if (!cur.sharing) return { stored: 0 };
+    if (!cur.sharing || !valid.length) return { stored: 0 };
     const latest = valid.pop();
     let stored = 0;
     let prev = null;
