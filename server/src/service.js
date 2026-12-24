@@ -487,6 +487,10 @@ export class Service {
       this.db.exec('ROLLBACK');
       throw e;
     }
+    // Chegadas e saídas aconteceram no caminho: confere ponto a ponto, cada um com a sua hora.
+    const seen = this.latest.get(d.id)?.ts ?? 0;
+    const rows = this.q.followerRows.all(d.id, now);
+    for (const p of valid) if (p.ts > seen) this.detectPlaces(cur, p, rows);
     const live = this.ingest(d, latest);
     return { stored: stored + (live.stored ? 1 : 0) };
   }
@@ -580,8 +584,8 @@ export class Service {
     }));
   }
 
-  pushEvent(recipientId, subject, type, text, pos) {
-    const ts = Date.now();
+  /** `ts` é quando aconteceu: pontos da fila offline chegam depois. */
+  pushEvent(recipientId, subject, type, text, pos, ts = Date.now()) {
     this.q.insertEvent.run(recipientId, subject.id, type, text, pos?.lat ?? null, pos?.lng ?? null, ts);
     this.hub.publish(recipientId, {
       t: 'event',
@@ -597,7 +601,7 @@ export class Service {
         this.push
           .notify(tokens, {
             title: type === 'sos' ? '🚨 SOS — Perto' : 'Perto',
-            body: text,
+            body: text + lateLabel(ts),
             data: { type, lat: pos?.lat != null ? String(pos.lat) : '', lng: pos?.lng != null ? String(pos.lng) : '' },
             urgent: type === 'sos',
           })
@@ -656,7 +660,7 @@ export class Service {
         if (was === undefined) continue; // primeira leitura: só registra o estado
         this.pushEvent(
           follower_id, subject, now ? 'arrive' : 'leave',
-          `${subject.name} ${now ? 'chegou em' : 'saiu de'} ${place.emoji} ${place.name}`, p,
+          `${subject.name} ${now ? 'chegou em' : 'saiu de'} ${place.emoji} ${place.name}`, p, Math.min(p.ts, Date.now()),
         );
       }
     }
@@ -695,6 +699,12 @@ export class Service {
   }
 }
 
+/** Aviso atrasado diz há quanto tempo foi: " (há 40 min)". */
+const lateLabel = (ts) => {
+  const min = Math.round((Date.now() - ts) / 60e3);
+  if (min < 3) return '';
+  return min < 60 ? ` (há ${min} min)` : ` (há ${Math.floor(min / 60)} h)`;
+};
 const posOut = (r) => ({
   lat: r.lat, lng: r.lng, acc: r.acc, speed: r.speed, heading: r.heading, alt: r.alt,
   battery: r.battery, charging: !!r.charging, ts: r.ts,

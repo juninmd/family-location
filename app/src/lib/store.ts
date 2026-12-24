@@ -108,7 +108,7 @@ export function applyPos(code: string, pos: Pos) {
 }
 
 export function pushEvent(e: AppEvent) {
-  setState((s) => ({ events: [e, ...s.events].slice(0, 100), unread: s.tab === 'activity' ? 0 : s.unread + 1 }));
+  setState((s) => ({ events: [e, ...s.events].sort((a, b) => b.ts - a.ts).slice(0, 100), unread: s.tab === 'activity' ? 0 : s.unread + 1 }));
 }
 
 export function setTab(tab: Tab) {
