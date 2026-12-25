@@ -652,8 +652,11 @@ export class Service {
     for (const { follower_id } of rows) {
       for (const place of this.q.places.all(follower_id)) {
         const key = `${place.id}:${subject.id}`;
-        const now = distance(place, p) <= place.radius + Math.min(p.acc ?? 0, 50);
         const was = this.insideOf(place.id, subject.id);
+        const acc = p.acc ?? 0;
+        // Só saiu quem está fora com certeza: dentro de casa o GPS cai para a antena (±1 km) e "salta".
+        const margin = was ? Math.max(acc, 50) : Math.min(acc, 50);
+        const now = distance(place, p) <= place.radius + margin;
         if (was === now) continue;
         this.inside.set(key, now);
         this.q.setInside.run(place.id, subject.id, +now);
