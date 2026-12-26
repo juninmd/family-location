@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ToastProvider } from '@juninmd/sonido';
 import App from './App';
+import './reset.css';
 import '@juninmd/sonido/styles.css';
 import './styles.css';
 import { isNative } from './lib/native';
