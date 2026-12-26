@@ -37,6 +37,10 @@ export class Service {
     this.hub = hub;
     this.push = push;
     const ACTIVE = `f.status = 'active' AND (f.expires_at IS NULL OR f.expires_at > ?)`;
+    // O acesso atual fica como está (prazo e código de origem juntos) quando dura mais que o novo:
+    // assim um código curto não encurta um longo, e revogar o código que vale sempre corta o acesso.
+    const KEEPS_ACCESS = `follows.status = 'active' AND (follows.expires_at IS NULL OR follows.expires_at > :now)
+      AND (excluded.status = 'pending' OR follows.expires_at IS NULL OR follows.expires_at >= excluded.expires_at)`;
     this.q = {
       byId: db.prepare('SELECT * FROM devices WHERE id = ?'),
       byCode: db.prepare('SELECT * FROM devices WHERE code = ?'),
@@ -53,16 +57,13 @@ export class Service {
       ),
       touch: db.prepare('UPDATE devices SET last_seen = ? WHERE id = ?'),
       upsertFollow: db.prepare(
-        `INSERT INTO follows (follower_id, target_id, alias, created_at, status, expires_at, via) VALUES (?,?,?,?,?,?,?)
+        `INSERT INTO follows (follower_id, target_id, alias, created_at, status, expires_at, via)
+         VALUES (:follower, :target, :alias, :now, :status, :expires, :via)
          ON CONFLICT(follower_id, target_id) DO UPDATE SET
-           status = CASE WHEN follows.status = 'active' AND (follows.expires_at IS NULL OR follows.expires_at > ?) AND excluded.status = 'pending'
-                         THEN follows.status ELSE excluded.status END,
-           expires_at = CASE WHEN follows.status = 'active'
-                               AND (follows.expires_at IS NULL OR follows.expires_at > ?)
-                               AND (excluded.status = 'pending' OR follows.expires_at IS NULL)
-                             THEN follows.expires_at ELSE excluded.expires_at END,
-           alias = COALESCE(excluded.alias, follows.alias),
-           via = COALESCE(excluded.via, follows.via)`,
+           status = CASE WHEN ${KEEPS_ACCESS} THEN follows.status ELSE excluded.status END,
+           expires_at = CASE WHEN ${KEEPS_ACCESS} THEN follows.expires_at ELSE excluded.expires_at END,
+           via = CASE WHEN ${KEEPS_ACCESS} THEN follows.via ELSE excluded.via END,
+           alias = COALESCE(excluded.alias, follows.alias)`,
       ),
       unfollow: db.prepare('DELETE FROM follows WHERE follower_id = ? AND target_id = ?'),
       followRow: db.prepare('SELECT * FROM follows WHERE follower_id = ? AND target_id = ?'),
@@ -257,9 +258,10 @@ export class Service {
     // A device code is an invitation too: a screenshot/forwarded code must not
     // grant silent tracking. Only an explicit invite link bypasses approval.
     const needsApproval = !viaInvite;
-    this.q.upsertFollow.run(
-      d.id, target.id, cleanText(alias, 24, '') || null, now, needsApproval ? 'pending' : 'active', expires, via, now, now,
-    );
+    this.q.upsertFollow.run({
+      follower: d.id, target: target.id, alias: cleanText(alias, 24, '') || null, now,
+      status: needsApproval ? 'pending' : 'active', expires, via,
+    });
     const meta = this.q.following.all(d.id, now).find((x) => x.id === target.id);
     if (meta.fstatus === 'pending') {
       this.pushEvent(target.id, d, 'request', `${d.name} quer acompanhar você. Abra o Perfil para aprovar.`, null);
@@ -378,7 +380,7 @@ export class Service {
     if (!target) throw new HttpError(404, 'Pessoa não encontrada.');
     const existing = this.q.followRow.get(d.id, target.id);
     if (existing?.status === 'active' && (!existing.expires_at || existing.expires_at > now)) return this.person(target, this.q.following.all(d.id, now).find((x) => x.id === target.id));
-    this.q.upsertFollow.run(d.id, target.id, null, now, 'pending', null, null, now);
+    this.q.upsertFollow.run({ follower: d.id, target: target.id, alias: null, now, status: 'pending', expires: null, via: null });
     this.pushEvent(target.id, d, 'request', `${d.name} (no mesmo Wi‑Fi) quer acompanhar você. Abra o Perfil para aprovar.`, null);
     this.hub.publish(target.id, { t: 'watchers' });
     const meta = this.q.following.all(d.id, now).find((x) => x.id === target.id);
