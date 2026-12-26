@@ -1,5 +1,6 @@
 import { api, ApiError, setCreds } from './api';
 import { wsUrl } from './config';
+import { ago } from './format';
 import { askNotifications, haptic, notify } from './native';
 import { applyPos, getState, pushEvent, setMe, setState, toast, upsertPerson } from './store';
 import type { AppEvent, Creds, Me } from './types';
@@ -108,9 +109,10 @@ function connect() {
       case 'event': {
         const e = m.event as AppEvent;
         pushEvent(e);
-        toast(e.text, e.type === 'sos' ? 'sos' : 'ok');
+        const text = Date.now() - e.ts > 3 * 60_000 ? `${e.text} · ${ago(e.ts)}` : e.text;
+        toast(text, e.type === 'sos' ? 'sos' : 'ok');
         void haptic(e.type === 'sos' ? 'warning' : 'light');
-        void notify(e.type === 'sos' ? '🚨 SOS — Perto' : 'Perto', e.text);
+        void notify(e.type === 'sos' ? '🚨 SOS — Perto' : 'Perto', text);
         if (e.type === 'request' || e.type === 'approved') void refreshMe();
         break;
       }

@@ -54,16 +54,16 @@ export async function flushQueue() {
     saveQueue();
   } catch (e) {
     // Erro de validação (4xx) não adianta repetir; sem rede, tenta depois.
-    if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429) {
-      queue = [];
-      saveQueue();
-    }
+    if (!(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429)) return;
+    queue = [];
+    saveQueue();
   } finally {
     flushing = false;
   }
+  if (queue.length) await flushQueue(); // pontos que entraram na fila durante o envio
 }
 
-async function publish(fix: Fix) {
+export async function publish(fix: Fix) {
   const bat = await batteryInfo();
   const pos: Pos = {
     lat: fix.lat, lng: fix.lng, acc: fix.acc ?? null,
@@ -80,10 +80,14 @@ async function publish(fix: Fix) {
     battery: pos.battery, charging: pos.charging, ts: pos.ts,
   };
   lastSentAt = Date.now();
+  // Com fila, este ponto espera a vez: o servidor precisa ver o caminho na ordem em que aconteceu.
+  if (queue.length) {
+    enqueue(body);
+    return flushQueue();
+  }
   // WebSocket só com o app em primeiro plano e conexão confirmada; em background, HTTP nativo.
   if (!document.hidden && getState().conn === 'online' && socketOpen()) {
     socketSend({ t: 'loc', ...body });
-    if (queue.length) void flushQueue();
     return;
   }
   if (sending) return enqueue(body);
