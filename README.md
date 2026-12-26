@@ -10,9 +10,20 @@ Sem login: cada aparelho tem o **seu código de pareamento** (ex.: `K7M4-QX2P`).
 | **Deploy** | Docker → `ghcr.io/juninmd/family-location` → ArgoCD (`app-charts/family-location`) |
 | **Pesquisa** | [docs/BENCHMARK.md](docs/BENCHMARK.md) — Life360, Find My, Google Maps, Zenly, Glympse, OwnTracks, Traccar… |
 
-| Mapa ao vivo | Pareamento por código |
-|---|---|
-| ![Mapa ao vivo](docs/evidence/readme-live-map.png) | ![Pareamento por código](docs/evidence/readme-pairing-code.png) |
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/mapa.webp" width="250" alt="Mapa com a família, lugares e bateria de cada um"><br><sub>Mapa ao vivo</sub></td>
+    <td align="center"><img src="docs/screenshots/pessoa.webp" width="250" alt="Dados de uma pessoa: velocidade, bateria, endereço e trajeto"><br><sub>Uma pessoa e o trajeto dela</sub></td>
+    <td align="center"><img src="docs/screenshots/atividade.webp" width="250" alt="Lista de chegadas, saídas e mensagens com a hora"><br><sub>Chegadas, saídas e recados</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/adicionar.webp" width="250" alt="Tela para digitar o código de alguém ou mostrar o seu"><br><sub>Adicionar por código ou QR</sub></td>
+    <td align="center"><img src="docs/screenshots/perfil.webp" width="250" alt="Seu código, compartilhamento e quem vê você"><br><sub>Quem vê você</sub></td>
+    <td align="center"><img src="docs/screenshots/lugares.webp" width="250" alt="Lugares com raio de aviso"><br><sub>Lugares com aviso</sub></td>
+  </tr>
+</table>
+
+<sub>Família, códigos e cidade são inventados; o mapa dos prints foi desenhado para eles.</sub>
 
 ## Recursos
 - 🗺️ **Mapa ao vivo** com avatares animados, trilha (1/6/24 h), precisão do GPS, tema claro/escuro.
